@@ -1,0 +1,1 @@
+Build and test the backend. Run: `cd backend && mvn clean compile`. If compilation succeeds, run `cd backend && mvn test`. Report any failures with the failing test name, class, and error message. If all tests pass, report success with the count of tests run.

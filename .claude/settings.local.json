@@ -1,0 +1,30 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(cd backend && mvn *)",
+      "Bash(cd mobile && flutter *)",
+      "Bash(cd mobile && dart *)",
+      "Bash(docker compose *)",
+      "Bash(C:/Python313/python.exe *)",
+      "Bash(python3 *)",
+      "Bash(git *)",
+      "Bash(ls *)",
+      "Bash(cat *)",
+      "Bash(head *)",
+      "Bash(tail *)",
+      "Bash(wc *)",
+      "Bash(find *)",
+      "Bash(grep *)",
+      "Bash(sort *)",
+      "Bash(curl *)",
+      "Bash(mkdir *)",
+      "Bash(rm *)",
+      "Bash(cp *)",
+      "Bash(mv *)",
+      "Bash(where *)",
+      "Bash(which *)",
+      "Bash(pip *)",
+      "Bash(mvn clean *)"
+    ]
+  }
+}
