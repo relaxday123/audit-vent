@@ -49,8 +49,9 @@ class Permissions {
   /// Accounting: Admin, Accountant
   static const List<String> accountingManagers = ['ADMIN', 'ACCOUNTANT'];
 
-  /// Payroll: Admin, Accountant
+  /// Payroll: Admin, Accountant manage; Sales can view own payroll
   static const List<String> payrollManagers = ['ADMIN', 'ACCOUNTANT'];
+  static const List<String> payrollViewers = ['ADMIN', 'ACCOUNTANT', 'SALES'];
 
   /// Dashboard: All
   static const List<String> dashboardViewers = ['ADMIN', 'ACCOUNTANT', 'SALES'];
@@ -147,6 +148,11 @@ class Permissions {
         .any((role) => payrollManagers.contains(role.toUpperCase()));
   }
 
+  /// Check if user can view payroll (Sales see own payroll only)
+  static bool canViewPayroll(Set<String> userRoles) {
+    return userRoles.any((role) => payrollViewers.contains(role.toUpperCase()));
+  }
+
   /// Check if user can view dashboard
   static bool canViewDashboard(Set<String> userRoles) {
     return userRoles
@@ -207,8 +213,8 @@ class Permissions {
         return canViewSales(userRoles);
       case 'audit':
         return canManageAudits(userRoles);
-      case 'reports':
-        return canViewReports(userRoles);
+      case 'payroll':
+        return canViewPayroll(userRoles);
       default:
         return true; // Show by default
     }

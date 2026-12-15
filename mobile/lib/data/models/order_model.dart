@@ -1,8 +1,8 @@
 class OrderModel {
-  final int? id;
+  final String? id;  // Changed from int? to String? (UUID from backend)
   final String? externalId;
   final String? customerName;
-  final int? customerId;
+  final int? customerId;  // Backend uses Long (int) for internal customer ID
   final DateTime? orderDate;
   final String status;
   final String paymentStatus;
@@ -32,7 +32,7 @@ class OrderModel {
   double get debtAmount => totalAmount - paidAmount;
 
   factory OrderModel.fromJson(Map<String, dynamic> json) => OrderModel(
-        id: json['id'] as int?,
+        id: json['id'] as String?,  // Changed from int? to String?
         externalId: json['externalId'] as String?,
         customerName: json['customerName'] as String?,
         customerId: json['customerId'] as int?,

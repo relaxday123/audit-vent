@@ -68,7 +68,7 @@ public class CustomerService {
  .tenant(tenant)
  .totalDebt(BigDecimal.ZERO)
  .build());
- return CustomerResponse.from(saved);
+ return CustomerResponse.from(saved).withDebt(BigDecimal.ZERO);
  }
 
  @Transactional
@@ -90,7 +90,9 @@ public class CustomerService {
  c.setEmail(request.getEmail());
  c.setAddress(request.getAddress());
  if (request.getDebtLimit() != null) c.setDebtLimit(request.getDebtLimit());
- return CustomerResponse.from(customerRepository.save(c));
+ DebtRecord dr = debtRecordRepository.findByTenantIdAndCustomerId(tenant.getId(), c.getId()).orElse(null);
+ BigDecimal debt = dr != null ? dr.getTotalDebt() : BigDecimal.ZERO;
+ return CustomerResponse.from(customerRepository.save(c)).withDebt(debt);
  }
 
  @Transactional

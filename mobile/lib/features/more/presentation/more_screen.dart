@@ -232,7 +232,7 @@ class MoreScreen extends ConsumerWidget {
                       ),
 
                       // Section: Nhân viên
-                      if (Permissions.canManagePayroll(roles)) ...[
+                      if (Permissions.canViewPayroll(roles)) ...[
                         _SectionHeader('NHÂN VIÊN'),
                         SliverPadding(
                           padding: const EdgeInsets.symmetric(
@@ -251,7 +251,7 @@ class MoreScreen extends ConsumerWidget {
                                   label: 'Bảng lương',
                                   color: Colors.green,
                                   route: '/payroll'),
-                              if (Permissions.canManagePayroll(roles))
+                              if (Permissions.hasRole(roles, 'ADMIN'))
                                 _GridItem(
                                     icon: Icons.settings_outlined,
                                     label: 'Thiết lập\nlương',

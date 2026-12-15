@@ -1,6 +1,7 @@
 package com.invenaudit.service;
 
 import com.invenaudit.dto.request.CreateUserRequest;
+import com.invenaudit.dto.request.UserBankAccountRequest;
 import com.invenaudit.dto.response.UserResponse;
 import com.invenaudit.entity.Role;
 import com.invenaudit.entity.Tenant;
@@ -55,6 +56,11 @@ public class UserService {
                 .passwordHash(passwordEncoder.encode(request.getPassword()))
                 .fullName(request.getFullName())
                 .phone(request.getPhone())
+                .bankCode(normalizeBankCode(request.getBankCode()))
+                .bankBin(blankToNull(request.getBankBin()))
+                .bankName(blankToNull(request.getBankName()))
+                .bankAccountNumber(blankToNull(request.getBankAccountNumber()))
+                .bankAccountName(blankToNull(request.getBankAccountName()))
                 .roles(roles)
                 .build();
 
@@ -68,6 +74,11 @@ public class UserService {
 
         user.setFullName(request.getFullName());
         user.setPhone(request.getPhone());
+        user.setBankCode(normalizeBankCode(request.getBankCode()));
+        user.setBankBin(blankToNull(request.getBankBin()));
+        user.setBankName(blankToNull(request.getBankName()));
+        user.setBankAccountNumber(blankToNull(request.getBankAccountNumber()));
+        user.setBankAccountName(blankToNull(request.getBankAccountName()));
 
         if (request.getRoles() != null && !request.getRoles().isEmpty()) {
             Set<Role> roles = new HashSet<>();
@@ -83,10 +94,34 @@ public class UserService {
     }
 
     @Transactional
+    public UserResponse updateBankAccount(UUID externalId, UserBankAccountRequest request) {
+        User user = userRepository.findByExternalId(externalId)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        user.setBankCode(normalizeBankCode(request.getBankCode()));
+        user.setBankBin(blankToNull(request.getBankBin()));
+        user.setBankName(blankToNull(request.getBankName()));
+        user.setBankAccountNumber(blankToNull(request.getBankAccountNumber()));
+        user.setBankAccountName(blankToNull(request.getBankAccountName()));
+        return UserResponse.from(userRepository.save(user));
+    }
+
+    @Transactional
     public void deactivateUser(UUID externalId) {
         User user = userRepository.findByExternalId(externalId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
         user.setIsActive(false);
         userRepository.save(user);
+    }
+
+    private String normalizeBankCode(String value) {
+        String normalized = blankToNull(value);
+        return normalized == null ? null : normalized.toUpperCase();
+    }
+
+    private String blankToNull(String value) {
+        if (value == null || value.trim().isEmpty()) {
+            return null;
+        }
+        return value.trim();
     }
 }

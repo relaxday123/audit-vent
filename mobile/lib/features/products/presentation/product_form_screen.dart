@@ -50,10 +50,19 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
 
   Future<void> _loadProductForEdit() async {
     if (!isEditing) return;
+    setState(() => _isLoading = true);
     try {
       final repo = ref.read(productRepositoryProvider);
       final product = await repo.getProductById(widget.productId!);
-      if (product == null || !mounted) return;
+      if (product == null) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Không tìm thấy sản phẩm')),
+          );
+        }
+        return;
+      }
+      if (!mounted) return;
       _nameController.text = product.name;
       _barcodeController.text = product.barcode ?? '';
       _skuController.text = product.sku ?? '';
@@ -61,9 +70,14 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
       _costPriceController.text = product.costPrice?.toString() ?? '';
       _salePriceController.text = product.salePrice?.toString() ?? '';
       _descriptionController.text = product.description ?? '';
-      setState(() {});
-    } catch (_) {
-      // ignore loading failures; user can still edit manually
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Lỗi tải sản phẩm: ${ErrorHandler.handle(e)}')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 

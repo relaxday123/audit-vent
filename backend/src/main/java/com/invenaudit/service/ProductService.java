@@ -4,12 +4,16 @@ import com.invenaudit.dto.request.ProductRequest;
 import com.invenaudit.dto.response.ProductResponse;
 import com.invenaudit.entity.Category;
 import com.invenaudit.entity.Product;
+import com.invenaudit.entity.ProductPrice;
+import com.invenaudit.entity.PriceTier;
 import com.invenaudit.entity.Tenant;
 import com.invenaudit.entity.User;
 import com.invenaudit.exception.BadRequestException;
 import com.invenaudit.exception.ConflictException;
 import com.invenaudit.exception.ResourceNotFoundException;
 import com.invenaudit.repository.CategoryRepository;
+import com.invenaudit.repository.InventoryItemRepository;
+import com.invenaudit.repository.ProductPriceRepository;
 import com.invenaudit.repository.ProductRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -17,6 +21,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -26,19 +31,31 @@ import java.util.UUID;
 public class ProductService {
 
     private final ProductRepository productRepository;
+    private final ProductPriceRepository productPriceRepository;
     private final CategoryRepository categoryRepository;
+    private final InventoryItemRepository inventoryItemRepository;
 
     @Transactional(readOnly = true)
     public Page<ProductResponse> getProducts(Long tenantId, Pageable pageable) {
         return productRepository.findByTenantIdAndIsDeletedFalse(tenantId, pageable)
-                .map(ProductResponse::from);
+                .map(this::toResponseWithStock);
     }
 
     @Transactional(readOnly = true)
     public ProductResponse getByBarcode(Long tenantId, String barcode) {
         Product product = productRepository.findByTenantIdAndBarcodeAndIsDeletedFalse(tenantId, barcode)
                 .orElseThrow(() -> new ResourceNotFoundException("Product not found with barcode: " + barcode));
-        return ProductResponse.from(product);
+        return toResponseWithStock(product);
+    }
+
+    @Transactional(readOnly = true)
+    public ProductResponse getProductById(Long tenantId, UUID externalId) {
+        Product product = productRepository.findByExternalId(externalId)
+                .orElseThrow(() -> new ResourceNotFoundException("Product not found"));
+        if (!product.getTenant().getId().equals(tenantId)) {
+            throw new ResourceNotFoundException("Product not found");
+        }
+        return toResponseWithStock(product);
     }
 
     @Transactional
@@ -68,7 +85,9 @@ public class ProductService {
                 .createdBy(createdBy)
                 .build();
 
-        return ProductResponse.from(productRepository.save(product));
+        Product saved = productRepository.save(product);
+        upsertDefaultPrices(saved, request, createdBy);
+        return toResponseWithStock(saved);
     }
 
     @Transactional
@@ -101,7 +120,9 @@ public class ProductService {
         product.setMinStockQty(request.getMinStockQty());
         product.setImageUrl(request.getImageUrl());
 
-        return ProductResponse.from(productRepository.save(product));
+        Product saved = productRepository.save(product);
+        upsertDefaultPrices(saved, request, product.getCreatedBy());
+        return toResponseWithStock(saved);
     }
 
     @Transactional
@@ -110,6 +131,34 @@ public class ProductService {
                 .orElseThrow(() -> new ResourceNotFoundException("Product not found"));
         product.setIsDeleted(true);
         productRepository.save(product);
+    }
+
+    private void upsertDefaultPrices(Product product, ProductRequest request, User updatedBy) {
+        if (request.getSalePrice() == null) {
+            return;
+        }
+
+        for (PriceTier tier : PriceTier.values()) {
+            ProductPrice productPrice = productPriceRepository.findByProductIdAndTier(product.getId(), tier)
+                    .orElseGet(() -> ProductPrice.builder()
+                            .product(product)
+                            .tier(tier)
+                            .build());
+            productPrice.setPrice(request.getSalePrice());
+            productPrice.setCostPrice(request.getCostPrice());
+            productPrice.setUpdatedBy(updatedBy);
+            productPriceRepository.save(productPrice);
+        }
+    }
+
+    private ProductResponse toResponseWithStock(Product product) {
+        BigDecimal stockQuantity = inventoryItemRepository.findByTenantIdAndProductId(
+                        product.getTenant().getId(),
+                        product.getId()
+                ).stream()
+                .map(item -> item.getQuantity() != null ? item.getQuantity() : BigDecimal.ZERO)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        return ProductResponse.from(product).withStockQuantity(stockQuantity);
     }
 
     private void validateDuplicateFields(Long tenantId, String barcode, String sku, Long currentProductId) {

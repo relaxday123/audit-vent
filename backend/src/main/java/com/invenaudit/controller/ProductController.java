@@ -38,6 +38,12 @@ public class ProductController {
         return ResponseEntity.ok(productService.getProducts(principal.getTenantId(), pageable));
     }
 
+    @GetMapping("/{id}")
+    public ResponseEntity<ProductResponse> getProductById(@AuthenticationPrincipal UserPrincipal principal,
+                                                           @PathVariable UUID id) {
+        return ResponseEntity.ok(productService.getProductById(principal.getTenantId(), id));
+    }
+
     @GetMapping("/barcode/{code}")
     public ResponseEntity<ProductResponse> getByBarcode(@AuthenticationPrincipal UserPrincipal principal,
                                                          @PathVariable String code) {

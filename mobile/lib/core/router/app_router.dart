@@ -19,6 +19,7 @@ import '../../features/accounting/presentation/cashbook_screen.dart';
 import '../../features/accounting/presentation/cash_transaction_form_screen.dart';
 import '../../features/payroll/presentation/payroll_screen.dart';
 import '../../features/payroll/presentation/payroll_config_screen.dart';
+import '../../features/payroll/presentation/payroll_detail_screen.dart';
 import '../../features/more/presentation/more_screen.dart';
 import '../../features/stock_in/presentation/stock_in_list_screen.dart';
 import '../../features/stock_in/presentation/stock_in_form_screen.dart';
@@ -84,7 +85,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: ':id',
                 builder: (context, state) => OrderDetailScreen(
-                  orderId: int.parse(state.pathParameters['id']!),
+                  orderId: state.pathParameters[
+                      'id']!, // Changed from int.parse to String
                 ),
               ),
             ],
@@ -120,13 +122,15 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: ':id',
                 builder: (context, state) => CustomerDetailScreen(
-                  customerId: int.parse(state.pathParameters['id']!),
+                  customerId: state.pathParameters[
+                      'id']!, // Changed from int.parse to String
                 ),
                 routes: [
                   GoRoute(
                     path: 'edit',
                     builder: (context, state) => CustomerFormScreen(
-                      customerId: int.parse(state.pathParameters['id']!),
+                      customerId: state.pathParameters[
+                          'id']!, // Changed from int.parse to String
                     ),
                   ),
                 ],
@@ -180,7 +184,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: ':customerId/pay',
                 builder: (context, state) => DebtPaymentScreen(
-                  customerId: int.parse(state.pathParameters['customerId']!),
+                  customerId: state.pathParameters['customerId']!,
                 ),
               ),
             ],
@@ -204,6 +208,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: 'config',
                 builder: (context, state) => const PayrollConfigScreen(),
+              ),
+              GoRoute(
+                path: ':id',
+                builder: (context, state) => PayrollDetailScreen(
+                  payrollId: int.parse(state.pathParameters['id']!),
+                ),
               ),
             ],
           ),

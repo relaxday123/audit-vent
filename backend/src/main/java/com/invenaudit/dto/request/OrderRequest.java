@@ -7,10 +7,11 @@ import lombok.Data;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.UUID;
 
 @Data
 public class OrderRequest {
- private Long customerId;
+ private UUID customerId;  // Changed from Long to UUID
  private BigDecimal discountAmount;
  private BigDecimal paidAmount;
  private String note;
@@ -21,7 +22,7 @@ public class OrderRequest {
  @Data
  public static class OrderItemRequest {
  @NotNull(message = "Sản phẩm là thông tin bắt buộc.")
- private Long productId;
+ private UUID productId;  // Changed from Long to UUID
  @NotNull(message = "Bậc giá là thông tin bắt buộc.")
  private String priceTier;
  @NotNull(message = "Đơn giá là thông tin bắt buộc.")

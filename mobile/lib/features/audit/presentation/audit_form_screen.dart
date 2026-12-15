@@ -38,7 +38,7 @@ class _AuditFormScreenState extends ConsumerState<AuditFormScreen> {
       final repo = ref.read(auditRepositoryProvider);
       final session = await repo.createSession({
         'name': _nameController.text,
-        'warehouseId': int.parse(_selectedWarehouse!.id),
+        'warehouseId': _selectedWarehouse!.id,
         'notes':
             _notesController.text.isNotEmpty ? _notesController.text : null,
       });

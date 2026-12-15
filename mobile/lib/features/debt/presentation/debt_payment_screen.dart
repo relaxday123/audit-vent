@@ -10,7 +10,7 @@ final _currencyFmt = NumberFormat('#,###', 'vi_VN');
 final _dateFmt = DateFormat('dd/MM/yyyy HH:mm');
 
 class DebtPaymentScreen extends ConsumerStatefulWidget {
-  final int customerId;
+  final String customerId;
   const DebtPaymentScreen({super.key, required this.customerId});
 
   @override

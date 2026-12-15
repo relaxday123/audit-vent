@@ -12,7 +12,7 @@ final _currencyFmt = NumberFormat('#,###', 'vi_VN');
 final _dateFmt = DateFormat('dd/MM/yyyy HH:mm');
 
 class OrderDetailScreen extends ConsumerWidget {
-  final int orderId;
+  final String orderId;  // Changed from int to String (UUID)
 
   const OrderDetailScreen({super.key, required this.orderId});
 

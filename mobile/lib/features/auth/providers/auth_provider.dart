@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:logger/logger.dart';
 
 import '../../../core/app/app_globals.dart';
 import '../../../core/auth/token_store.dart';
 import '../../../core/error/error_messages.dart';
 import '../../../data/models/auth_models.dart';
 import '../../../data/remote/auth_api_service.dart';
+
+final _logger = Logger();
 
 enum AuthStatus {
   loading,
@@ -43,8 +46,10 @@ class AuthController extends ChangeNotifier {
 
   Future<void> _hydrate() async {
     try {
+      _logger.i('Hydrating auth state from storage');
       final hasSession = await _tokenStore.hasSession();
       if (!hasSession) {
+        _logger.i('No session found, user is unauthenticated');
         _status = AuthStatus.unauthenticated;
         _user = null;
       } else {
@@ -52,9 +57,11 @@ class AuthController extends ChangeNotifier {
         _status = _user == null
             ? AuthStatus.unauthenticated
             : AuthStatus.authenticated;
+        _logger.i('Session found, user: ${_user?.email}');
       }
       _error = null;
     } catch (e) {
+      _logger.e('Error hydrating auth state', error: e);
       _error = e;
       _user = null;
       _status = AuthStatus.unauthenticated;
@@ -65,6 +72,7 @@ class AuthController extends ChangeNotifier {
   }
 
   Future<void> login(String email, String password) async {
+    _logger.i('Login attempt for: $email');
     _status = AuthStatus.loading;
     _error = null;
     notifyListeners();
@@ -73,7 +81,9 @@ class AuthController extends ChangeNotifier {
       final response = await _authApi.login(email, password);
       await _tokenStore.saveAuthResponse(response);
       _applyAuthenticatedSession(response.user);
+      _logger.i('Login successful for: $email');
     } catch (e) {
+      _logger.e('Login failed for: $email', error: e);
       _error = e;
       _user = null;
       _status = AuthStatus.unauthenticated;
@@ -83,12 +93,13 @@ class AuthController extends ChangeNotifier {
   }
 
   Future<void> logout() async {
+    _logger.i('Logout initiated');
     final refreshToken = await _tokenStore.readRefreshToken();
     if (refreshToken != null && refreshToken.isNotEmpty) {
       try {
         await _authApi.logout(refreshToken);
-      } catch (_) {
-        // Logout should still succeed locally even if the network call fails.
+      } catch (e) {
+        _logger.w('Logout API call failed, but clearing local session anyway', error: e);
       }
     }
 
@@ -97,6 +108,7 @@ class AuthController extends ChangeNotifier {
     _error = null;
     _status = AuthStatus.unauthenticated;
     _sessionExpiredNoticeShown = false;
+    _logger.i('Logout completed');
     notifyListeners();
   }
 
@@ -105,7 +117,9 @@ class AuthController extends ChangeNotifier {
   }
 
   Future<void> handleSessionExpired() async {
+    _logger.w('Session expired, clearing auth state');
     if (_status == AuthStatus.unauthenticated && _sessionExpiredNoticeShown) {
+      _logger.d('Session already expired notice shown, skipping');
       return;
     }
 
@@ -117,6 +131,7 @@ class AuthController extends ChangeNotifier {
 
     if (!_sessionExpiredNoticeShown) {
       _sessionExpiredNoticeShown = true;
+      _logger.i('Showing session expired notice to user');
       appScaffoldMessengerKey.currentState
         ?..hideCurrentSnackBar()
         ..showSnackBar(

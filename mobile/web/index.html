@@ -31,15 +31,6 @@
 
   <title>invenaudit</title>
   <link rel="manifest" href="manifest.json">
-
-  <!-- sql.js for drift web database -->
-  <script src="https://cdn.jsdelivr.net/npm/sql.js@1.10.3/dist/sql-wasm.js" defer></script>
-  <script>
-    // Initialize sql.js and expose it globally for drift
-    var sqlPromise = initSqlJs({
-      locateFile: file => `https://cdn.jsdelivr.net/npm/sql.js@1.10.3/dist/${file}`,
-    });
-  </script>
 </head>
 <body>
   <script src="flutter_bootstrap.js" async></script>

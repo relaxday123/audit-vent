@@ -2,14 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:logger/logger.dart';
 import '../../../core/error/error_handler.dart';
 import '../../../data/models/product_model.dart';
 import '../../../data/models/customer_model.dart';
 import '../../../data/repository/auth_repository.dart';
+import '../../inventory/providers/inventory_providers.dart';
 import '../../products/providers/product_providers.dart';
 import '../../customers/providers/customer_providers.dart';
 
 final _currencyFmt = NumberFormat('#,###', 'vi_VN');
+final _logger = Logger();
 
 class POSScreen extends ConsumerStatefulWidget {
   const POSScreen({super.key});
@@ -63,6 +66,7 @@ class _POSScreenState extends ConsumerState<POSScreen> {
 
   Future<void> _submitOrder() async {
     if (_cart.isEmpty) return;
+    _logger.i('Submitting order with ${_cart.length} items, total: $_total');
     setState(() => _submitting = true);
     try {
       final api = ref.read(apiServiceProvider);
@@ -72,6 +76,7 @@ class _POSScreenState extends ConsumerState<POSScreen> {
             .map((c) => {
                   'productId': c.product.id,
                   'priceTier': c.priceTier,
+                  'unitPrice': c.unitPrice,
                   'quantity': c.quantity,
                 })
             .toList(),
@@ -80,6 +85,12 @@ class _POSScreenState extends ConsumerState<POSScreen> {
         if (_paymentStatus == 'PAID') 'paidAmount': _total,
       });
       if (mounted) {
+        ref.invalidate(customerListProvider);
+        ref.invalidate(productListProvider);
+        if (_selectedCustomer?.id != null) {
+          ref.invalidate(customerByIdProvider(_selectedCustomer!.id!));
+        }
+        _logger.i('Order submitted successfully');
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Tạo đơn hàng thành công!')),
         );
@@ -90,6 +101,7 @@ class _POSScreenState extends ConsumerState<POSScreen> {
         });
       }
     } catch (e) {
+      _logger.e('Order submission failed', error: e);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(ErrorHandler.handle(e))),
@@ -283,6 +295,7 @@ class _POSScreenState extends ConsumerState<POSScreen> {
   @override
   Widget build(BuildContext context) {
     final productsAsync = ref.watch(productListProvider);
+    final inventoryAsync = ref.watch(inventoryListProvider);
     final customersAsync = ref.watch(customerListProvider);
     final theme = Theme.of(context);
 
@@ -406,30 +419,56 @@ class _POSScreenState extends ConsumerState<POSScreen> {
           // Product list
           Expanded(
             flex: 3,
-            child: productsAsync.when(
+            child: inventoryAsync.when(
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (err, _) => Center(child: Text(ErrorHandler.handle(err))),
-              data: (products) {
-                final query = _searchCtrl.text.toLowerCase();
-                final filtered = query.isEmpty
-                    ? products
-                    : products
-                        .where((p) =>
-                            p.name.toLowerCase().contains(query) ||
-                            (p.barcode?.toLowerCase().contains(query) ??
-                                false) ||
-                            (p.sku?.toLowerCase().contains(query) ?? false))
-                        .toList();
+              data: (inventory) {
+                final availableProductKeys = inventory
+                    .where((item) => item.quantity > 0)
+                    .expand((item) => [
+                          item.productSku?.toLowerCase(),
+                          item.productBarcode?.toLowerCase(),
+                        ])
+                    .whereType<String>()
+                    .where((value) => value.isNotEmpty)
+                    .toSet();
 
-                if (filtered.isEmpty) {
-                  return Center(
-                    child: Text('Không tìm thấy sản phẩm',
-                        style: theme.textTheme.bodyMedium
-                            ?.copyWith(color: theme.colorScheme.outline)),
-                  );
-                }
+                return productsAsync.when(
+                  loading: () =>
+                      const Center(child: CircularProgressIndicator()),
+                  error: (err, _) =>
+                      Center(child: Text(ErrorHandler.handle(err))),
+                  data: (products) {
+                    final query = _searchCtrl.text.toLowerCase();
+                    final inStockProducts = products.where((p) {
+                      final sku = p.sku?.toLowerCase();
+                      final barcode = p.barcode?.toLowerCase();
+                      return (sku != null && availableProductKeys.contains(sku)) ||
+                          (barcode != null &&
+                              availableProductKeys.contains(barcode));
+                    }).toList();
+                    final filtered = query.isEmpty
+                        ? inStockProducts
+                        : inStockProducts
+                            .where((p) =>
+                                p.name.toLowerCase().contains(query) ||
+                                (p.barcode?.toLowerCase().contains(query) ??
+                                    false) ||
+                                (p.sku?.toLowerCase().contains(query) ?? false))
+                            .toList();
 
-                return ListView.separated(
+                    if (filtered.isEmpty) {
+                      return Center(
+                        child: Text(
+                            query.isEmpty
+                                ? 'Không có sản phẩm còn tồn kho để bán'
+                                : 'Không tìm thấy sản phẩm còn tồn kho',
+                            style: theme.textTheme.bodyMedium
+                                ?.copyWith(color: theme.colorScheme.outline)),
+                      );
+                    }
+
+                    return ListView.separated(
                   padding: const EdgeInsets.symmetric(horizontal: 0),
                   itemCount: filtered.length,
                   separatorBuilder: (_, __) =>
@@ -472,6 +511,8 @@ class _POSScreenState extends ConsumerState<POSScreen> {
                         ),
                       ),
                       onTap: () => _addToCart(p),
+                    );
+                  },
                     );
                   },
                 );

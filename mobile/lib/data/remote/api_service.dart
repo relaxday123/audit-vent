@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:logger/logger.dart';
 import '../models/auth_models.dart';
 import '../models/product_model.dart';
 import '../models/inventory_model.dart';
@@ -12,6 +13,8 @@ import '../models/debt_model.dart';
 import '../models/accounting_model.dart';
 import '../models/payroll_model.dart';
 import '../models/dashboard_model.dart';
+
+final _logger = Logger();
 
 class ApiService {
   final Dio _dio;
@@ -211,7 +214,8 @@ class ApiService {
     return items.map((e) => CustomerModel.fromJson(e)).toList();
   }
 
-  Future<CustomerModel> getCustomer(int id) async {
+  Future<CustomerModel> getCustomer(String id) async {
+    // Changed from int to String
     final response = await _dio.get('/customers/$id');
     return CustomerModel.fromJson(response.data);
   }
@@ -222,12 +226,14 @@ class ApiService {
   }
 
   Future<CustomerModel> updateCustomer(
-      int id, Map<String, dynamic> data) async {
+      String id, Map<String, dynamic> data) async {
+    // Changed from int to String
     final response = await _dio.put('/customers/$id', data: data);
     return CustomerModel.fromJson(response.data);
   }
 
-  Future<void> deactivateCustomer(int id) async {
+  Future<void> deactivateCustomer(String id) async {
+    // Changed from int to String
     await _dio.delete('/customers/$id');
   }
 
@@ -243,17 +249,26 @@ class ApiService {
     return items.map((e) => OrderModel.fromJson(e)).toList();
   }
 
-  Future<OrderModel> getOrder(int id) async {
+  Future<OrderModel> getOrder(String id) async {
+    // Changed from int to String
     final response = await _dio.get('/orders/$id');
     return OrderModel.fromJson(response.data);
   }
 
   Future<OrderModel> createOrder(Map<String, dynamic> data) async {
-    final response = await _dio.post('/orders', data: data);
-    return OrderModel.fromJson(response.data);
+    _logger.i('Creating order with items: ${data['items']?.length ?? 0}');
+    try {
+      final response = await _dio.post('/orders', data: data);
+      _logger.i('Order created successfully: ${response.data['id']}');
+      return OrderModel.fromJson(response.data);
+    } catch (e) {
+      _logger.e('Failed to create order', error: e);
+      rethrow;
+    }
   }
 
-  Future<void> cancelOrder(int id) async {
+  Future<void> cancelOrder(String id) async {
+    // Changed from int to String
     await _dio.delete('/orders/$id');
   }
 
@@ -266,7 +281,8 @@ class ApiService {
     return items.map((e) => DebtModel.fromJson(e)).toList();
   }
 
-  Future<List<DebtPaymentModel>> getDebtPaymentHistory(int customerId) async {
+  Future<List<DebtPaymentModel>> getDebtPaymentHistory(
+      String customerId) async {
     final response = await _dio.get('/debt/$customerId/payments');
     final data = response.data;
     final items = data is List ? data : (data['content'] as List? ?? []);
@@ -274,7 +290,7 @@ class ApiService {
   }
 
   Future<void> recordDebtPayment(
-      int customerId, Map<String, dynamic> data) async {
+      String customerId, Map<String, dynamic> data) async {
     await _dio.post('/debt/payment', data: {
       ...data,
       'customerId': customerId,
@@ -342,30 +358,77 @@ class ApiService {
     return items.map((e) => PayrollRecordModel.fromJson(e)).toList();
   }
 
-  Future<List<PayrollRecordModel>> calculatePayroll(
-      Map<String, dynamic> data) async {
-    final response = await _dio.post('/payroll/calculate', data: data);
-    final items = response.data is List ? response.data : [response.data];
-    return (items as List).map((e) => PayrollRecordModel.fromJson(e)).toList();
+  Future<List<PayrollRecordModel>> getMyPayrolls() async {
+    final response = await _dio.get('/payroll/me');
+    final data = response.data;
+    final items = data is List ? data : (data['content'] as List? ?? []);
+    return items.map((e) => PayrollRecordModel.fromJson(e)).toList();
   }
 
-  Future<void> confirmPayroll(int id) async {
-    await _dio.post('/payroll/$id/confirm');
+  Future<PayrollRecordModel> getPayroll(int id) async {
+    final response = await _dio.get('/payroll/$id');
+    return PayrollRecordModel.fromJson(response.data);
   }
 
-  Future<void> setSalaryConfig(int userId, Map<String, dynamic> data) async {
-    await _dio.post('/payroll/salary-config', queryParameters: {
-      'userId': userId,
-      'baseSalary': data['baseSalary'],
+  Future<PayrollDetailsModel> getPayrollDetails(int id) async {
+    final response = await _dio.get('/payroll/$id/details');
+    return PayrollDetailsModel.fromJson(response.data);
+  }
+
+  Future<PayrollPreviewModel> calculatePayroll(
+      PayrollCalculateRequestModel request) async {
+    final response =
+        await _dio.post('/payroll/calculate', data: request.toJson());
+    return PayrollPreviewModel.fromJson(response.data);
+  }
+
+  Future<PayrollRecordModel> confirmPayroll(int id) async {
+    final response = await _dio.post('/payroll/$id/confirm');
+    return PayrollRecordModel.fromJson(response.data);
+  }
+
+  Future<PayrollTransferModel> getPayrollTransfer(int id,
+      {String? payingBankApp}) async {
+    final response = await _dio.get('/payroll/$id/transfer', queryParameters: {
+      if (payingBankApp != null && payingBankApp.isNotEmpty)
+        'payingBankApp': payingBankApp,
     });
+    return PayrollTransferModel.fromJson(response.data);
   }
 
-  Future<void> setCommissionConfig(
+  Future<PayrollTransferModel> markPayrollTransferred(
+      int id, Map<String, dynamic> data) async {
+    final response =
+        await _dio.post('/payroll/$id/transfer/mark-transferred', data: data);
+    return PayrollTransferModel.fromJson(response.data);
+  }
+
+  Future<void> deleteDraftPayroll(int id) async {
+    await _dio.delete('/payroll/$id');
+  }
+
+  Future<List<SalaryConfigModel>> getSalaryConfigs() async {
+    final response = await _dio.get('/payroll/salary-config');
+    final data = response.data;
+    final items = data is List ? data : (data['content'] as List? ?? []);
+    return items.map((e) => SalaryConfigModel.fromJson(e)).toList();
+  }
+
+  Future<SalaryConfigModel> getSalaryConfig(int userId) async {
+    final response = await _dio.get('/payroll/salary-config/$userId');
+    return SalaryConfigModel.fromJson(response.data);
+  }
+
+  Future<SalaryConfigModel> updateSalaryConfig(
       int userId, Map<String, dynamic> data) async {
-    await _dio.post('/payroll/commission-config', queryParameters: {
-      'userId': userId,
-      'rate': data['rate'],
-    });
+    final response =
+        await _dio.put('/payroll/salary-config/$userId', data: data);
+    return SalaryConfigModel.fromJson(response.data);
+  }
+
+  Future<void> updateUserBankAccount(
+      String userExternalId, Map<String, dynamic> data) async {
+    await _dio.patch('/users/$userExternalId/bank-account', data: data);
   }
 
   // =================== Dashboard ===================

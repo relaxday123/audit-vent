@@ -9,7 +9,7 @@ final orderListProvider =
 });
 
 final orderByIdProvider =
-    FutureProvider.autoDispose.family<OrderModel, int>((ref, id) async {
+    FutureProvider.autoDispose.family<OrderModel, String>((ref, id) async {  // Changed from int to String
   final api = ref.read(apiServiceProvider);
   return api.getOrder(id);
 });

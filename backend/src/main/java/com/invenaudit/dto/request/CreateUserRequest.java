@@ -15,6 +15,11 @@ public class CreateUserRequest {
     @NotBlank
     private String fullName;
     private String phone;
+    private String bankCode;
+    private String bankBin;
+    private String bankName;
+    private String bankAccountNumber;
+    private String bankAccountName;
     @NotEmpty
     private Set<String> roles;
 }

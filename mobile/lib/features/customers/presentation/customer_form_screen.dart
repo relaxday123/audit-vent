@@ -5,7 +5,7 @@ import '../../../core/error/error_handler.dart';
 import '../../../data/repository/auth_repository.dart';
 
 class CustomerFormScreen extends ConsumerStatefulWidget {
-  final int? customerId;
+  final String? customerId;  // Changed from int? to String? (UUID)
   const CustomerFormScreen({super.key, this.customerId});
 
   @override

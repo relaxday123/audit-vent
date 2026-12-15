@@ -193,6 +193,34 @@
 
 ---
 
+## PM Review Addendum — E2E Stabilization
+
+> Added after whole-project review. Use this addendum with `e2e_flow_review.md`, `developer_backlog.md`, and `qa_uat_test_plan.md`.
+
+### P0 — Data integrity and production blockers
+
+- [ ] **PM-P0-01** Harden POS order creation: backend resolves price from product tier, validates tenant/product/customer/stock, prevents negative inventory, and persists order/inventory/debt/cash/audit side effects atomically.
+- [ ] **PM-P0-02** Complete order cancellation/return side effects: restore inventory, reverse or adjust cashbook, reduce debt where applicable, update reports/dashboard/payroll treatment, and write audit log.
+- [ ] **PM-P0-03** Align stock-in with v2 rule: stock-in auto-applies inventory immediately and is immutable after creation.
+- [ ] **PM-P0-04** Remove duplicate sample order seeding and make demo seed data idempotent.
+- [ ] **PM-P0-05** Harden production configuration: require secure JWT secret, externalize CORS, disable Hibernate `ddl-auto=update` in production, and introduce database migrations.
+
+### P1 — MVP reliability
+
+- [ ] **PM-P1-01** Expand mobile offline model and sync queue for orders, customers, debts, and debt payments with idempotency protection.
+- [ ] **PM-P1-02** Add mobile role-based navigation and action visibility for Admin, Accountant, and Sales.
+- [ ] **PM-P1-03** Standardize backend/mobile ID contract for product, customer, debt, and order routes.
+- [ ] **PM-P1-04** Add automated E2E/integration coverage for stock-in → sale → debt payment → cashbook → payroll.
+- [ ] **PM-P1-05** Validate dashboard/report/export totals against source transactions, including cancelled and returned orders.
+
+### P2 — Release polish
+
+- [ ] **PM-P2-01** Resolve all Flutter analyzer lint/info findings targeted by project standards.
+- [ ] **PM-P2-02** Add product and reliability analytics events for activation, POS success/failure, sync success/failure, and payroll calculation.
+- [ ] **PM-P2-03** Document or remove unused infrastructure dependencies from local compose defaults.
+
+---
+
 ## Summary Counts
 
 | Phase | Backend Tasks | Mobile Tasks | Total |
@@ -205,4 +233,5 @@
 | Week 6 — Accounting + Payroll | 4 | 5 | 9 |
 | Week 7 — Dashboard + Reports | 6 | 6 | 12 |
 | Week 8 — Security + Deploy | 9 | 0 | 9 |
-| **Total** | **46** | **35** | **81** |
+| PM Review Addendum | 8 | 5 | 13 |
+| **Total** | **54** | **40** | **94** |

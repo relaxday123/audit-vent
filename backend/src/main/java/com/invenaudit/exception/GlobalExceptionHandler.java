@@ -7,10 +7,13 @@ import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -22,6 +25,8 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(ApiException.class)
     public ResponseEntity<ApiErrorResponse> handleApiException(ApiException ex, HttpServletRequest request) {
+        log.warn("API exception on {} {}: {} - {}", request.getMethod(), request.getRequestURI(),
+                ex.getErrorCode(), ex.getMessage());
         ApiErrorResponse body = ApiErrorResponseFactory.build(
                 ex.getStatus(),
                 ex.getErrorCode(),
@@ -35,6 +40,8 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ApiErrorResponse> handleDataIntegrityViolation(DataIntegrityViolationException ex,
                                                                          HttpServletRequest request) {
+        log.warn("Data integrity violation on {} {}: {}", request.getMethod(), request.getRequestURI(),
+                findMostSpecificMessage(ex));
         ApiMessageResolver.ErrorDescriptor descriptor =
                 ApiMessageResolver.resolveDataIntegrityViolation(findMostSpecificMessage(ex));
 
@@ -59,6 +66,8 @@ public class GlobalExceptionHandler {
             );
         }
 
+        log.warn("Validation error on {} {}: {}", request.getMethod(), request.getRequestURI(), fieldErrors);
+
         ApiErrorResponse body = ApiErrorResponseFactory.build(
                 HttpStatus.BAD_REQUEST,
                 "VALIDATION_ERROR",
@@ -67,6 +76,69 @@ public class GlobalExceptionHandler {
                 request
         );
         return ResponseEntity.badRequest().body(body);
+    }
+
+    /**
+     * Handles malformed JSON or type-mismatch in request body deserialization.
+     * Example: mobile sends warehouseId as a string name instead of a Long ID.
+     * Without this handler the generic Exception handler returns HTTP 500.
+     */
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ApiErrorResponse> handleMessageNotReadable(HttpMessageNotReadableException ex,
+                                                                     HttpServletRequest request) {
+        log.warn("Unreadable request body on {} {}: {}", request.getMethod(), request.getRequestURI(),
+                ex.getMessage());
+        ApiErrorResponse body = ApiErrorResponseFactory.build(
+                HttpStatus.BAD_REQUEST,
+                "INVALID_REQUEST_BODY",
+                "Dữ liệu gửi lên không đúng định dạng. Vui lòng kiểm tra lại.",
+                null,
+                request
+        );
+        return ResponseEntity.badRequest().body(body);
+    }
+
+    /**
+     * Handles path/query variable type mismatches (e.g. non-UUID audit session id).
+     * Without this handler the generic Exception handler returns HTTP 500.
+     */
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ApiErrorResponse> handleTypeMismatch(MethodArgumentTypeMismatchException ex,
+                                                               HttpServletRequest request) {
+        String paramName = ex.getName();
+        String expectedType = ex.getRequiredType() != null ? ex.getRequiredType().getSimpleName() : "unknown";
+        log.warn("Type mismatch on {} {}: param '{}' expected {}", request.getMethod(),
+                request.getRequestURI(), paramName, expectedType);
+
+        Map<String, String> fieldErrors = new LinkedHashMap<>();
+        fieldErrors.put(paramName, "Giá trị không hợp lệ, yêu cầu kiểu " + expectedType + ".");
+
+        ApiErrorResponse body = ApiErrorResponseFactory.build(
+                HttpStatus.BAD_REQUEST,
+                "TYPE_MISMATCH",
+                "Tham số không đúng kiểu dữ liệu.",
+                fieldErrors,
+                request
+        );
+        return ResponseEntity.badRequest().body(body);
+    }
+
+    /**
+     * Handles requests to non-existent routes (Spring Boot 3.x raises NoResourceFoundException
+     * instead of the older NoHandlerFoundException for static resource paths).
+     */
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<ApiErrorResponse> handleNoResourceFound(NoResourceFoundException ex,
+                                                                  HttpServletRequest request) {
+        log.warn("No resource found: {} {}", request.getMethod(), request.getRequestURI());
+        ApiErrorResponse body = ApiErrorResponseFactory.build(
+                HttpStatus.NOT_FOUND,
+                "RESOURCE_NOT_FOUND",
+                "Không tìm thấy tài nguyên yêu cầu.",
+                null,
+                request
+        );
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(body);
     }
 
     @ExceptionHandler(Exception.class)

@@ -38,6 +38,7 @@ public class DataSeeder implements CommandLineRunner {
  public void run(String... args) {
  seedRoles();
  seedTenantAndUsers();
+ seedMissingUsers();
  }
 
  private void seedRoles() {
@@ -62,6 +63,8 @@ public class DataSeeder implements CommandLineRunner {
  Role adminRole = roleRepository.findByName("ADMIN").orElse(null);
  Role acctRole = roleRepository.findByName("ACCOUNTANT").orElse(null);
  Role salesRole = roleRepository.findByName("SALES").orElse(null);
+ Role warehouseRole = roleRepository.findByName("WAREHOUSE").orElse(null);
+ Role auditorRole = roleRepository.findByName("AUDITOR").orElse(null);
 
  User admin = createUserIfNotExists("admin@invenaudit.com", "admin123",
  "Nguyễn Văn Admin", Set.of(adminRole), tenant);
@@ -71,6 +74,12 @@ public class DataSeeder implements CommandLineRunner {
 
  User sales = createUserIfNotExists("sales@invenaudit.com", "sales123",
  "Lê Minh Sales", Set.of(salesRole), tenant);
+
+ createUserIfNotExists("warehouse@invenaudit.com", "wh123",
+ "Phạm Văn Kho", Set.of(warehouseRole), tenant);
+
+ createUserIfNotExists("auditor@invenaudit.com", "audit123",
+ "Đỗ Thị Kiểm Kê", Set.of(auditorRole), tenant);
 
  // ─── WAREHOUSES ─────────────────────────────────────────────────────────
  Warehouse wh1 = warehouseRepository.save(Warehouse.builder()
@@ -166,9 +175,18 @@ public class DataSeeder implements CommandLineRunner {
  commissionConfigRepository.save(CommissionConfig.builder()
  .user(sales).tenant(tenant).commissionRate(new BigDecimal("0.0250")).build());
 
- // Create sample orders
- createSampleOrders(tenant, admin, accountant, sales, c1, c2, p1, p2, p3, p4, p5);
  }
+ }
+
+ private void seedMissingUsers() {
+ if (tenantRepository.count() == 0) return;
+ Tenant tenant = tenantRepository.findAll().get(0);
+ Role warehouseRole = roleRepository.findByName("WAREHOUSE").orElse(null);
+ Role auditorRole = roleRepository.findByName("AUDITOR").orElse(null);
+ createUserIfNotExists("warehouse@invenaudit.com", "wh123",
+ "Phạm Văn Kho", Set.of(warehouseRole), tenant);
+ createUserIfNotExists("auditor@invenaudit.com", "audit123",
+ "Đỗ Thị Kiểm Kê", Set.of(auditorRole), tenant);
  }
 
  // ─── HELPERS ──────────────────────────────────────────────────────────────

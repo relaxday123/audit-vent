@@ -15,6 +15,8 @@ import com.invenaudit.security.UserPrincipal;
 import io.jsonwebtoken.ExpiredJwtException;
 import io.jsonwebtoken.JwtException;
 import lombok.RequiredArgsConstructor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,6 +33,8 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class AuthService {
 
+    private static final Logger log = LoggerFactory.getLogger(AuthService.class);
+
     private final UserRepository userRepository;
     private final RefreshTokenRepository refreshTokenRepository;
     private final JwtTokenProvider tokenProvider;
@@ -39,18 +43,34 @@ public class AuthService {
     @Transactional
     public AuthResponse login(LoginRequest request) {
         String loginInput = request.getEmail() != null ? request.getEmail().trim() : "";
+        String normalizedLoginInput = loginInput.toLowerCase();
+        String fallbackEmail = normalizedLoginInput.contains("@") ? null : normalizedLoginInput + "@invenaudit.com";
 
-        User user = userRepository.findByEmail(loginInput)
-                .or(() -> loginInput.contains("@")
+        log.info("Login attempt: input='{}', normalized='{}', fallbackEmail='{}'",
+                loginInput, normalizedLoginInput, fallbackEmail);
+
+        User user = userRepository.findByEmail(normalizedLoginInput)
+                .or(() -> fallbackEmail == null
                         ? java.util.Optional.empty()
-                        : userRepository.findByEmail(loginInput + "@invenaudit.com"))
-                .orElseThrow(() -> new BadRequestException("Invalid email or password"));
+                        : userRepository.findByEmail(fallbackEmail))
+                .orElseThrow(() -> {
+                    log.warn("Login failed: user not found for input='{}', fallbackEmail='{}'",
+                            normalizedLoginInput, fallbackEmail);
+                    return new BadRequestException("Invalid email or password");
+                });
+
+        log.info("Login user found: userId={}, email={}, active={}, deleted={}, roles={}",
+                user.getId(), user.getEmail(), user.getIsActive(), user.getIsDeleted(),
+                user.getRoles().stream().map(role -> role.getName()).toList());
 
         if (!passwordEncoder.matches(request.getPassword(), user.getPasswordHash())) {
+            log.warn("Login failed: password mismatch for userId={}, email={}", user.getId(), user.getEmail());
             throw new BadRequestException("Invalid email or password");
         }
 
         if (!user.getIsActive() || user.getIsDeleted()) {
+            log.warn("Login failed: disabled account userId={}, email={}, active={}, deleted={}",
+                    user.getId(), user.getEmail(), user.getIsActive(), user.getIsDeleted());
             throw new BadRequestException("Account is disabled");
         }
 
@@ -60,6 +80,8 @@ public class AuthService {
         String refreshToken = tokenProvider.generateRefreshToken(principal, sessionId);
 
         saveRefreshToken(user, refreshToken, sessionId);
+
+        log.info("Login successful: userId={}, email={}, sessionId={}", user.getId(), user.getEmail(), sessionId);
 
         return AuthResponse.builder()
                 .accessToken(accessToken)

@@ -1,5 +1,5 @@
 class CustomerModel {
-  final int? id;
+  final String? id;  // Changed from int? to String? (UUID from backend)
   final String? externalId;
   final String name;
   final String? phone;
@@ -22,7 +22,7 @@ class CustomerModel {
   });
 
   factory CustomerModel.fromJson(Map<String, dynamic> json) => CustomerModel(
-        id: json['id'] as int?,
+        id: json['id'] as String?,  // Changed from int? to String?
         externalId: json['externalId'] as String?,
         name: json['name'] as String? ?? '',
         phone: json['phone'] as String?,
@@ -30,7 +30,7 @@ class CustomerModel {
         address: json['address'] as String?,
         debtLimit: (json['debtLimit'] as num?)?.toDouble() ?? 0,
         isActive: json['isActive'] as bool? ?? true,
-        totalDebt: (json['totalDebt'] as num?)?.toDouble() ?? 0,
+        totalDebt: (json['currentDebt'] as num?)?.toDouble() ?? 0,  // Backend uses 'currentDebt'
       );
 
   Map<String, dynamic> toJson() => {

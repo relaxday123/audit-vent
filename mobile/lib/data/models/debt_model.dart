@@ -1,5 +1,5 @@
 class DebtModel {
-  final int customerId;
+  final String customerId;
   final String customerName;
   final String? customerPhone;
   final double totalDebt;
@@ -16,7 +16,7 @@ class DebtModel {
   double get debtPercentage => debtLimit > 0 ? (totalDebt / debtLimit) : 0;
 
   factory DebtModel.fromJson(Map<String, dynamic> json) => DebtModel(
-        customerId: json['customerId'] as int? ?? 0,
+        customerId: json['customerId']?.toString() ?? '',
         customerName: json['customerName'] as String? ?? '',
         customerPhone: json['customerPhone'] as String?,
         totalDebt: (json['totalDebt'] as num?)?.toDouble() ?? 0,

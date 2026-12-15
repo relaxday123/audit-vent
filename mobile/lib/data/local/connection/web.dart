@@ -1,7 +1,10 @@
 import 'package:drift/drift.dart';
-// ignore: deprecated_member_use
-import 'package:drift/web.dart';
 
+// Database is disabled on web - the app uses API for all data
+// This avoids sql.js loading issues and keeps the web bundle smaller
 QueryExecutor openConnection() {
-  return WebDatabase('invenaudit');
+  throw UnsupportedError(
+    'Local database is not supported on web. '
+    'The app uses the API for all data operations.',
+  );
 }

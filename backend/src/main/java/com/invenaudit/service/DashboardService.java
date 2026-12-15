@@ -4,7 +4,6 @@ import com.invenaudit.dto.response.DashboardResponse;
 import com.invenaudit.entity.CashTxnType;
 import com.invenaudit.repository.*;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,8 +28,7 @@ public class DashboardService {
         LocalDateTime endOfDay = today.atTime(23, 59, 59);
 
         BigDecimal todayRevenue = orderRepository.sumTodayRevenue(tenantId, startOfDay, endOfDay);
-        long todaySalesCount = orderRepository.findByTenantId(tenantId,
-                PageRequest.of(0, 1)).getTotalElements();
+        long todaySalesCount = orderRepository.countTodaySales(tenantId, startOfDay, endOfDay);
 
         BigDecimal totalDebt = debtRecordRepository.findAll().stream()
                 .filter(dr -> dr.getTenant().getId().equals(tenantId))

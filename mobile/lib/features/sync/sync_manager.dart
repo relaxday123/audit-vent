@@ -7,9 +7,12 @@ import '../../data/remote/api_service.dart';
 import '../../data/repository/auth_repository.dart';
 import '../../data/repository/product_repository.dart';
 
-final syncManagerProvider = Provider<SyncManager>((ref) {
+final syncManagerProvider = Provider<SyncManager?>((ref) {
+  final db = ref.read(appDatabaseProvider);
+  // Sync manager not available on web (no local database)
+  if (db == null) return null;
   return SyncManager(
-    ref.read(appDatabaseProvider),
+    db,
     ref.read(apiServiceProvider),
   );
 });

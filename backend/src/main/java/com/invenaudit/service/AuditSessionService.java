@@ -33,8 +33,7 @@ public class AuditSessionService {
 
     @Transactional
     public AuditSessionResponse createSession(AuditSessionRequest request, User currentUser) {
-        Warehouse warehouse = warehouseRepository.findById(request.getWarehouseId())
-                .orElseThrow(() -> new BadRequestException("Warehouse not found"));
+        Warehouse warehouse = resolveWarehouse(request.getWarehouseId());
 
         AuditSession session = AuditSession.builder()
                 .tenant(currentUser.getTenant())
@@ -213,6 +212,22 @@ public class AuditSessionService {
         }
 
         transactionRepository.save(adjustment);
+    }
+
+    private Warehouse resolveWarehouse(String warehouseId) {
+        try {
+            UUID externalId = UUID.fromString(warehouseId);
+            return warehouseRepository.findByExternalId(externalId)
+                    .orElseThrow(() -> new BadRequestException("Warehouse not found"));
+        } catch (IllegalArgumentException ignored) {
+            try {
+                Long internalId = Long.valueOf(warehouseId);
+                return warehouseRepository.findById(internalId)
+                        .orElseThrow(() -> new BadRequestException("Warehouse not found"));
+            } catch (NumberFormatException ex) {
+                throw new BadRequestException("Invalid warehouse ID");
+            }
+        }
     }
 
     private void logAction(Long tenantId, Long userId, String action,

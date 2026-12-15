@@ -20,6 +20,7 @@ public class ProductResponse {
     private String categoryName;
     private String imageUrl;
     private Boolean isActive;
+    private BigDecimal stockQuantity;
 
     public static ProductResponse from(Product p) {
         return ProductResponse.builder()
@@ -35,6 +36,12 @@ public class ProductResponse {
                 .categoryName(p.getCategory() != null ? p.getCategory().getName() : null)
                 .imageUrl(p.getImageUrl())
                 .isActive(p.getIsActive())
+                .stockQuantity(null)
                 .build();
+    }
+
+    public ProductResponse withStockQuantity(BigDecimal stockQuantity) {
+        this.stockQuantity = stockQuantity;
+        return this;
     }
 }

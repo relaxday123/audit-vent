@@ -57,6 +57,9 @@ public class DebtService {
  .orElseThrow(() -> new ResourceNotFoundException("Customer not found"));
  DebtRecord dr = debtRecordRepository.findByCustomerId(c.getId())
  .orElseThrow(() -> new BadRequestException("No debt record found for customer"));
+ if (request.getAmount() == null || request.getAmount().compareTo(BigDecimal.ZERO) <= 0) {
+ throw new BadRequestException("Payment amount must be greater than zero");
+ }
  if (request.getAmount().compareTo(dr.getTotalDebt()) > 0) {
  throw new BadRequestException("Payment amount exceeds outstanding debt of " + dr.getTotalDebt());
  }

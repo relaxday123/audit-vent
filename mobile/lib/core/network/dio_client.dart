@@ -2,12 +2,15 @@ import 'dart:async';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:logger/logger.dart';
 
 import '../auth/token_store.dart';
 import 'base_dio_provider.dart';
 import '../../data/models/auth_models.dart';
 import '../../data/remote/auth_api_service.dart';
 import '../../features/auth/providers/auth_provider.dart';
+
+final _logger = Logger();
 
 final dioProvider = Provider<Dio>((ref) {
   final baseDio = ref.read(baseDioProvider);
@@ -36,11 +39,14 @@ final dioProvider = Provider<Dio>((ref) {
         handler.next(options);
       },
       onError: (error, handler) async {
+        _logger.w('HTTP Error ${error.response?.statusCode}: ${error.requestOptions.path}');
         if (!_shouldRefresh(error)) {
+          _logger.d('Not attempting refresh for this error');
           handler.next(error);
           return;
         }
 
+        _logger.i('Attempting token refresh after 401 error');
         try {
           final authResponse = await _refreshOrWait(
             authApiService: authApiService,
@@ -50,13 +56,15 @@ final dioProvider = Provider<Dio>((ref) {
             setRefreshCompleter: (value) => refreshCompleter = value,
           );
 
+          _logger.i('Token refresh successful, retrying request');
           final retryResponse = await _retryRequest(
             dio,
             error.requestOptions,
             authResponse.accessToken,
           );
           handler.resolve(retryResponse);
-        } catch (_) {
+        } catch (e) {
+          _logger.e('Token refresh failed, logging out user', error: e);
           handler.next(error);
         }
       },
@@ -92,6 +100,7 @@ Future<AuthResponse> _refreshOrWait({
   required void Function(Completer<AuthResponse>? value) setRefreshCompleter,
 }) async {
   if (refreshCompleter != null) {
+    _logger.d('Token refresh already in progress, waiting for result');
     return refreshCompleter.future;
   }
 
@@ -101,15 +110,19 @@ Future<AuthResponse> _refreshOrWait({
   try {
     final refreshToken = await tokenStore.readRefreshToken();
     if (refreshToken == null || refreshToken.isEmpty) {
+      _logger.e('No refresh token found in storage');
       throw StateError('Missing refresh token');
     }
 
+    _logger.d('Sending refresh token request to backend');
     final authResponse = await authApiService.refreshToken(refreshToken);
     await tokenStore.saveAuthResponse(authResponse);
     authController.applyAuthenticatedSession(authResponse.user);
+    _logger.i('Token refreshed successfully');
     completer.complete(authResponse);
     return authResponse;
   } catch (e, st) {
+    _logger.e('Token refresh failed, session expired', error: e, stackTrace: st);
     await authController.handleSessionExpired();
     completer.completeError(e, st);
     rethrow;

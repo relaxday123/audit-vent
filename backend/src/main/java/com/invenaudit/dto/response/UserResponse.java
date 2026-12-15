@@ -13,6 +13,11 @@ public class UserResponse {
     private String email;
     private String fullName;
     private String phone;
+    private String bankCode;
+    private String bankBin;
+    private String bankName;
+    private String bankAccountNumber;
+    private String bankAccountName;
     private Boolean isActive;
     private Set<String> roles;
 
@@ -22,6 +27,11 @@ public class UserResponse {
                 .email(user.getEmail())
                 .fullName(user.getFullName())
                 .phone(user.getPhone())
+                .bankCode(user.getBankCode())
+                .bankBin(user.getBankBin())
+                .bankName(user.getBankName())
+                .bankAccountNumber(user.getBankAccountNumber())
+                .bankAccountName(user.getBankAccountName())
                 .isActive(user.getIsActive())
                 .roles(user.getRoles().stream().map(r -> r.getName()).collect(Collectors.toSet()))
                 .build();

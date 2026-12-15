@@ -16,6 +16,8 @@ public class ProductRequest {
     @NotBlank(message = "Đơn vị cơ bản là thông tin bắt buộc.")
     private String baseUnit;
     private BigDecimal costPrice;
+    @NotNull(message = "Giá bán là thông tin bắt buộc.")
+    @Positive(message = "Giá bán phải lớn hơn 0.")
     private BigDecimal salePrice;
     private BigDecimal minStockQty;
     private Long categoryId;

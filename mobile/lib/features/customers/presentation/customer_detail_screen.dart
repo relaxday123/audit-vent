@@ -8,7 +8,7 @@ import '../providers/customer_providers.dart';
 final _currencyFmt = NumberFormat('#,###', 'vi_VN');
 
 class CustomerDetailScreen extends ConsumerWidget {
-  final int customerId;
+  final String customerId;  // Changed from int to String (UUID)
   const CustomerDetailScreen({super.key, required this.customerId});
 
   @override

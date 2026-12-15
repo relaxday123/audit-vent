@@ -1,6 +1,7 @@
 package com.invenaudit.controller;
 
 import com.invenaudit.dto.request.CreateUserRequest;
+import com.invenaudit.dto.request.UserBankAccountRequest;
 import com.invenaudit.dto.response.UserResponse;
 import com.invenaudit.entity.Tenant;
 import com.invenaudit.exception.ResourceNotFoundException;
@@ -48,6 +49,13 @@ public class UserController {
     public ResponseEntity<UserResponse> updateUser(@PathVariable UUID id,
                                                     @Valid @RequestBody CreateUserRequest request) {
         return ResponseEntity.ok(userService.updateUser(id, request));
+    }
+
+    @PatchMapping("/{id}/bank-account")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<UserResponse> updateBankAccount(@PathVariable UUID id,
+                                                          @Valid @RequestBody UserBankAccountRequest request) {
+        return ResponseEntity.ok(userService.updateBankAccount(id, request));
     }
 
     @DeleteMapping("/{id}")

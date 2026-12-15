@@ -8,6 +8,7 @@ class ProductModel {
   final double? costPrice;
   final double? salePrice;
   final double? minStockQty;
+  final double? stockQuantity;
   final String? categoryName;
   final String? imageUrl;
   final bool isActive;
@@ -22,6 +23,7 @@ class ProductModel {
     this.costPrice,
     this.salePrice,
     this.minStockQty,
+    this.stockQuantity,
     this.categoryName,
     this.imageUrl,
     required this.isActive,
@@ -37,6 +39,7 @@ class ProductModel {
         costPrice: (json['costPrice'] as num?)?.toDouble(),
         salePrice: (json['salePrice'] as num?)?.toDouble(),
         minStockQty: (json['minStockQty'] as num?)?.toDouble(),
+        stockQuantity: (json['stockQuantity'] as num?)?.toDouble(),
         categoryName: json['categoryName'],
         imageUrl: json['imageUrl'],
         isActive: json['isActive'] ?? true,

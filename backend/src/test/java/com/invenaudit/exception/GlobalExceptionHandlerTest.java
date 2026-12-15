@@ -7,17 +7,20 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.validation.BeanPropertyBindingResult;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.core.MethodParameter;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
+import org.springframework.http.HttpMethod;
 
 import java.lang.reflect.Method;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.*;
 
 class GlobalExceptionHandlerTest {
 
@@ -80,6 +83,53 @@ class GlobalExceptionHandlerTest {
                         "Insufficient stock for product 'Bánh quy'. Available: 3, Requested: 5"
                 )
         );
+    }
+
+    @Test
+    void handleMessageNotReadableShouldReturn400WithInvalidBodyCode() {
+        // Simulates mobile sending warehouseId as a string instead of Long
+        HttpMessageNotReadableException ex = new HttpMessageNotReadableException(
+                "JSON parse error: Cannot deserialize value of type `Long` from String"
+        );
+        request.setRequestURI("/api/v1/audit-sessions");
+
+        ResponseEntity<ApiErrorResponse> response = handler.handleMessageNotReadable(ex, request);
+
+        assertEquals(400, response.getStatusCode().value());
+        assertEquals("INVALID_REQUEST_BODY", response.getBody().errorCode());
+        assertNotNull(response.getBody().message());
+        assertNull(response.getBody().fieldErrors());
+    }
+
+    @Test
+    void handleTypeMismatchShouldReturn400WithFieldError() throws Exception {
+        Method method = TestController.class.getDeclaredMethod("create", ProductRequest.class);
+        MethodParameter param = new MethodParameter(method, 0);
+        MethodArgumentTypeMismatchException ex = new MethodArgumentTypeMismatchException(
+                "not-a-uuid", Long.class, "warehouseId", param, null
+        );
+        request.setRequestURI("/api/v1/audit-sessions");
+
+        ResponseEntity<ApiErrorResponse> response = handler.handleTypeMismatch(ex, request);
+
+        assertEquals(400, response.getStatusCode().value());
+        assertEquals("TYPE_MISMATCH", response.getBody().errorCode());
+        assertNotNull(response.getBody().fieldErrors());
+        assertTrue(response.getBody().fieldErrors().containsKey("warehouseId"));
+    }
+
+    @Test
+    void handleNoResourceFoundShouldReturn404() {
+        NoResourceFoundException ex = new NoResourceFoundException(
+                HttpMethod.GET, "/api/v1/nonexistent"
+        );
+        request.setRequestURI("/api/v1/nonexistent");
+
+        ResponseEntity<ApiErrorResponse> response = handler.handleNoResourceFound(ex, request);
+
+        assertEquals(404, response.getStatusCode().value());
+        assertEquals("RESOURCE_NOT_FOUND", response.getBody().errorCode());
+        assertNull(response.getBody().fieldErrors());
     }
 
     private static class TestController {

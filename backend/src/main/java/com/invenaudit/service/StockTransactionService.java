@@ -122,7 +122,11 @@ public class StockTransactionService {
  .orElseThrow(() -> new BadRequestException("Supplier not found"));
  }
 
- // For STOCK_OUT and TRANSFER, validate stock availability
+ if (type == TransactionType.ADJUSTMENT && (request.getNote() == null || request.getNote().isBlank())) {
+ throw new BadRequestException("Reason/note is required for inventory adjustment");
+ }
+
+ // For STOCK_OUT and TRANSFER, validate stock availability before persisting anything.
  if (type == TransactionType.STOCK_OUT || type == TransactionType.TRANSFER) {
  for (TransactionLineRequest lineReq : request.getLines()) {
  validateStockAvailability(lineReq.getProductId(), warehouse.getId(),
@@ -130,16 +134,21 @@ public class StockTransactionService {
  }
  }
 
+ boolean autoApply = type == TransactionType.STOCK_IN || type == TransactionType.STOCK_OUT;
+ TransactionStatus initialStatus = autoApply ? TransactionStatus.APPROVED : TransactionStatus.DRAFT;
+
  StockTransaction txn = StockTransaction.builder()
  .tenant(currentUser.getTenant())
  .warehouse(warehouse)
  .toWarehouse(toWarehouse)
  .transactionType(type)
- .status(TransactionStatus.DRAFT)
+ .status(initialStatus)
  .referenceNo(request.getReferenceNo())
  .supplier(supplier)
  .note(request.getNote())
  .transactionDate(request.getTransactionDate() != null ? request.getTransactionDate() : LocalDate.now())
+ .approvedBy(autoApply ? currentUser : null)
+ .approvedAt(autoApply ? LocalDateTime.now() : null)
  .createdBy(currentUser)
  .build();
 
@@ -172,8 +181,14 @@ public class StockTransactionService {
 
  StockTransaction saved = transactionRepository.save(txn);
 
+ if (autoApply) {
+ for (TransactionLine line : saved.getLines()) {
+ updateInventory(saved, line);
+ }
+ }
+
  logAction(currentUser.getTenant().getId(), currentUser.getId(),
- type.name(), "stock_transactions", saved.getId(), null, "DRAFT");
+ type.name(), "stock_transactions", saved.getId(), null, saved.getStatus().name());
 
   return StockTransactionResponse.from(saved);
  }

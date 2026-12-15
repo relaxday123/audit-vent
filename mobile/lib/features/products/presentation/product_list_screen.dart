@@ -185,13 +185,21 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
               data: (products) {
                 // Apply filters
                 var filtered = products.where((p) {
-                  if (_stockFilter == 'out_of_stock')
-                    return false; // no stock data in model
                   final q = _searchCtrl.text.toLowerCase();
-                  if (q.isEmpty) return true;
-                  return p.name.toLowerCase().contains(q) ||
+                  final matchesSearch = q.isEmpty ||
+                      p.name.toLowerCase().contains(q) ||
                       (p.barcode?.toLowerCase().contains(q) ?? false) ||
                       (p.sku?.toLowerCase().contains(q) ?? false);
+                  if (!matchesSearch) return false;
+
+                  final stockQuantity = p.stockQuantity ?? 0;
+                  if (_stockFilter == 'out_of_stock') {
+                    return stockQuantity <= 0;
+                  }
+                  if (_stockFilter == 'in_stock') {
+                    return stockQuantity > 0;
+                  }
+                  return true;
                 }).toList();
 
                 // Apply sort
@@ -206,6 +214,9 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
                     filtered.sort((a, b) => a.name.compareTo(b.name));
                   case 'name_za':
                     filtered.sort((a, b) => b.name.compareTo(a.name));
+                  case 'stock_asc':
+                    filtered.sort((a, b) =>
+                        (a.stockQuantity ?? 0).compareTo(b.stockQuantity ?? 0));
                 }
 
                 if (filtered.isEmpty) {
@@ -282,7 +293,7 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
                                     ),
                                   ),
                                   Text(
-                                    'Tồn: -',
+                                    'Tồn: ${_quantityText(p.stockQuantity)}',
                                     style: theme.textTheme.labelSmall?.copyWith(
                                       color: theme.colorScheme.outline,
                                     ),
@@ -309,6 +320,14 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
         child: const Icon(Icons.add),
       ),
     );
+  }
+
+  String _quantityText(double? quantity) {
+    if (quantity == null) return '-';
+    if (quantity == quantity.truncateToDouble()) {
+      return quantity.toInt().toString();
+    }
+    return NumberFormat('#,###.###', 'vi_VN').format(quantity);
   }
 
   bool _showSearch = false;

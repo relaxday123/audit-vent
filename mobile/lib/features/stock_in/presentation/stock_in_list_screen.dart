@@ -49,9 +49,10 @@ class _TxnTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final statusColor = tx.status == 'APPROVED'
+    final normalizedStatus = tx.status.toUpperCase();
+    final statusColor = normalizedStatus == 'APPROVED' || normalizedStatus == 'APPLIED'
         ? Colors.green
-        : tx.status == 'PENDING'
+        : normalizedStatus == 'PENDING' || normalizedStatus == 'DRAFT'
             ? Colors.orange
             : Colors.grey;
     return ListTile(
@@ -59,7 +60,9 @@ class _TxnTile extends StatelessWidget {
           backgroundColor: Colors.blue.shade50,
           child: const Icon(Icons.arrow_downward, color: Colors.blue)),
       title: Text(tx.referenceNo ?? 'Không có số phiếu'),
-      subtitle: Text('${tx.warehouseName} • ${tx.transactionDate}'),
+      subtitle: Text(
+        '${tx.warehouseName} • ${tx.transactionDate} • ${tx.lines.length} mặt hàng',
+      ),
       trailing: Chip(
         label: Text(tx.status,
             style: const TextStyle(fontSize: 11, color: Colors.white)),

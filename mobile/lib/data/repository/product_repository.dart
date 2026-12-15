@@ -1,11 +1,14 @@
 import 'package:drift/drift.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../local/app_database.dart';
 import '../models/product_model.dart';
 import '../remote/api_service.dart';
 import 'auth_repository.dart';
 
-final appDatabaseProvider = Provider<AppDatabase>((ref) {
+final appDatabaseProvider = Provider<AppDatabase?>((ref) {
+  // Database not supported on web
+  if (kIsWeb) return null;
   return AppDatabase();
 });
 
@@ -18,37 +21,40 @@ final productRepositoryProvider = Provider<ProductRepository>((ref) {
 
 class ProductRepository {
   final ApiService _api;
-  final AppDatabase _db;
+  final AppDatabase? _db;
 
   ProductRepository(this._api, this._db);
 
   Future<List<ProductModel>> getProducts({bool forceRefresh = false}) async {
-    if (!forceRefresh) {
-      // Try local first
-      final local = await _db.getAllProducts();
-      if (local.isNotEmpty) {
-        return local
-            .map((p) => ProductModel(
-                  id: p.externalId,
-                  barcode: p.barcode,
-                  sku: p.sku,
-                  name: p.name,
-                  description: p.description,
-                  baseUnit: p.baseUnit,
-                  costPrice: p.costPrice,
-                  salePrice: p.salePrice,
-                  minStockQty: p.minStockQty,
-                  categoryName: p.categoryName,
-                  imageUrl: p.imageUrl,
-                  isActive: p.isActive,
-                ))
-            .toList();
-      }
+    // On web, always use API (no local database)
+    if (kIsWeb || _db == null || forceRefresh) {
+      return await _api.getProducts();
+    }
+
+    // Try local first on mobile
+    final local = await _db.getAllProducts();
+    if (local.isNotEmpty) {
+      return local
+          .map((p) => ProductModel(
+                id: p.externalId,
+                barcode: p.barcode,
+                sku: p.sku,
+                name: p.name,
+                description: p.description,
+                baseUnit: p.baseUnit,
+                costPrice: p.costPrice,
+                salePrice: p.salePrice,
+                minStockQty: p.minStockQty,
+                categoryName: p.categoryName,
+                imageUrl: p.imageUrl,
+                isActive: p.isActive,
+              ))
+          .toList();
     }
 
     try {
       final remote = await _api.getProducts();
-      // Cache locally
+      // Cache locally on mobile
       for (final product in remote) {
         await _db.upsertProduct(LocalProductsCompanion.insert(
           externalId: product.id,
@@ -66,7 +72,7 @@ class ProductRepository {
       }
       return remote;
     } catch (_) {
-      // Fallback to local cache on network error
+      // Fallback to local cache on network error (mobile only)
       final local = await _db.getAllProducts();
       return local
           .map((p) => ProductModel(
@@ -91,18 +97,21 @@ class ProductRepository {
     try {
       return await _api.getProductByBarcode(barcode);
     } catch (_) {
-      final local = await _db.getProductByBarcode(barcode);
-      if (local != null) {
-        return ProductModel(
-          id: local.externalId,
-          barcode: local.barcode,
-          sku: local.sku,
-          name: local.name,
-          baseUnit: local.baseUnit,
-          costPrice: local.costPrice,
-          salePrice: local.salePrice,
-          isActive: local.isActive,
-        );
+      // Try local cache on mobile only
+      if (_db != null) {
+        final local = await _db.getProductByBarcode(barcode);
+        if (local != null) {
+          return ProductModel(
+            id: local.externalId,
+            barcode: local.barcode,
+            sku: local.sku,
+            name: local.name,
+            baseUnit: local.baseUnit,
+            costPrice: local.costPrice,
+            salePrice: local.salePrice,
+            isActive: local.isActive,
+          );
+        }
       }
       return null;
     }

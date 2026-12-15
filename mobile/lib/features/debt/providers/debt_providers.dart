@@ -9,7 +9,7 @@ final debtListProvider =
 });
 
 final debtPaymentHistoryProvider = FutureProvider.autoDispose
-    .family<List<DebtPaymentModel>, int>((ref, customerId) async {
+    .family<List<DebtPaymentModel>, String>((ref, customerId) async {
   final api = ref.read(apiServiceProvider);
   return api.getDebtPaymentHistory(customerId);
 });

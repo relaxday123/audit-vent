@@ -8,6 +8,8 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
@@ -20,6 +22,8 @@ import java.io.IOException;
 @Component
 @RequiredArgsConstructor
 public class JwtAuthFilter extends OncePerRequestFilter {
+
+    private static final Logger log = LoggerFactory.getLogger(JwtAuthFilter.class);
 
     private final JwtTokenProvider tokenProvider;
     private final UserRepository userRepository;
@@ -42,10 +46,17 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                             principal, null, principal.getAuthorities());
                     auth.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
                     SecurityContextHolder.getContext().setAuthentication(auth);
+                    log.debug("JWT authenticated: method={}, path={}, userId={}, email={}",
+                            request.getMethod(), request.getRequestURI(), user.getId(), user.getEmail());
                 } else {
                     SecurityContextHolder.clearContext();
+                    log.warn("JWT rejected: method={}, path={}, userId={}, reason={}",
+                            request.getMethod(), request.getRequestURI(), userId,
+                            user == null ? "user not found" : "inactive or deleted user");
                 }
             } catch (ExpiredJwtException ex) {
+                log.warn("JWT rejected: method={}, path={}, reason=expired access token",
+                        request.getMethod(), request.getRequestURI());
                 authenticationEntryPoint.commence(
                         request,
                         response,
@@ -53,6 +64,8 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                 );
                 return;
             } catch (JwtException | IllegalArgumentException ex) {
+                log.warn("JWT rejected: method={}, path={}, reason=invalid access token, error={}",
+                        request.getMethod(), request.getRequestURI(), ex.getMessage());
                 authenticationEntryPoint.commence(
                         request,
                         response,
@@ -62,6 +75,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
             }
         } else {
             SecurityContextHolder.clearContext();
+            log.debug("No JWT supplied: method={}, path={}", request.getMethod(), request.getRequestURI());
         }
 
         filterChain.doFilter(request, response);
